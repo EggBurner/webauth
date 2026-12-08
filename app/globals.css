@@ -19,6 +19,8 @@
   --color-accent-ink: #1d1b15; /* text on accent, 5.5:1 */
   --color-accent-deep: #a7218d; /* links, focus ring, hover fill. 5.2:1 on paper */
   --color-accent-deep-ink: #f6f0e6; /* text on accent-deep */
+  --color-accent-soft: #ffecf5; /* annotation labels on mockups */
+  --color-accent-soft-ink: #3a0030; /* text on accent-soft */
 
   /* score bands: only for scores and severity, never decoration */
   --color-good: #426900; /* 90-100 */
@@ -53,6 +55,7 @@
 }
 
 html {
+  scroll-padding-top: 72px; /* sticky header height */
   background: var(--color-paper);
   color: var(--color-ink);
 }

@@ -95,7 +95,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 
 - Free: 2 audits on signup (signup_bonus ledger row)
 - Credit packs: 5 for $5, 25 for $20 (one-time payments)
-- Pro $15/mo: unlimited audits, white-label (logo, color, hide branding), PDF export
+- Pro $22/mo: unlimited audits, white-label (logo, color, hide branding), PDF export
 
 ## 7. Security (the part clients will actually check)
 

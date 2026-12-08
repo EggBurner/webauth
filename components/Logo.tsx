@@ -1,35 +1,51 @@
+import Image from "next/image";
+
 /*
-  WebAuth logo: a score ring three-quarters closed, with an orchid dot in the
-  missing quarter (the part that still needs fixing), plus the Plex Sans
-  wordmark. The ring takes the text colour, so it works on paper and, later,
-  on dark app screens. Keep the dot orchid; it is the only colour in the mark.
+  WebAuth logo, served from /public/brand. Use the on-dark files on ink
+  backgrounds. SVGs skip the image optimizer automatically.
 */
 
-export function LogoMark({ className = "" }: { className?: string }) {
+const LOGO_RATIO = 6037 / 1390; // viewBox of webauth-logo.svg
+
+export function Logo({
+  height = 28,
+  onDark = false,
+  className = "",
+  priority = false,
+}: {
+  height?: number;
+  onDark?: boolean;
+  className?: string;
+  priority?: boolean;
+}) {
   return (
-    <svg
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      className={`shrink-0 ${className}`}
-    >
-      <path
-        d="M16 5 A11 11 0 1 1 5 16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="4"
-      />
-      <circle cx="8.2" cy="8.2" r="2.75" fill="var(--color-accent)" />
-    </svg>
+    <Image
+      src={onDark ? "/brand/webauth-logo-on-dark.svg" : "/brand/webauth-logo.svg"}
+      alt="WebAuth"
+      width={Math.round(height * LOGO_RATIO)}
+      height={height}
+      priority={priority}
+      className={`block shrink-0 ${className}`}
+    />
   );
 }
 
-export function Logo({ className = "" }: { className?: string }) {
+export function LogoMark({
+  size = 24,
+  onDark = false,
+  className = "",
+}: {
+  size?: number;
+  onDark?: boolean;
+  className?: string;
+}) {
   return (
-    <span
-      className={`inline-flex items-center gap-[0.4em] font-semibold tracking-[-0.01em] ${className}`}
-    >
-      <LogoMark className="size-[1.15em]" />
-      WebAuth
-    </span>
+    <Image
+      src={onDark ? "/brand/webauth-mark-on-dark.svg" : "/brand/webauth-mark.svg"}
+      alt="WebAuth"
+      width={size}
+      height={size}
+      className={`block shrink-0 ${className}`}
+    />
   );
 }
