@@ -178,7 +178,7 @@ export default function PricingPage() {
                 <p className="font-mono text-44 font-semibold tabular-nums">$0</p>
                 <p className="text-16 text-muted">Try it on your own site.</p>
               </div>
-              <Link href="/#hero-audit" className={secondaryButton}>
+              <Link href="/signin" className={secondaryButton}>
                 Start free
               </Link>
               <hr className="border-line" />
@@ -309,7 +309,7 @@ export default function PricingPage() {
               Not sure yet? Run an audit on your own site first.
             </p>
             <Link
-              href="/#hero-audit"
+              href="/signin"
               className="inline-flex min-h-12 w-full shrink-0 items-center justify-center rounded-sm border border-ink px-6 text-16 font-semibold text-ink transition-colors duration-150 ease-out hover:bg-ink hover:text-paper sm:w-auto"
             >
               Audit a site free

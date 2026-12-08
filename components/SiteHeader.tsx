@@ -61,7 +61,7 @@ export function SiteHeader() {
           >
             Log in
           </Link>
-          <Link href="/#hero-audit" className={`${ctaClass} h-11 px-4 text-14`}>
+          <Link href="/signin" className={`${ctaClass} h-11 px-4 text-14`}>
             Audit a site free
           </Link>
         </div>
@@ -114,7 +114,7 @@ export function SiteHeader() {
             </nav>
           </div>
           <Link
-            href="/#hero-audit"
+            href="/signin"
             onClick={() => setOpen(false)}
             className={`${ctaClass} min-h-12 w-full text-16`}
           >
