@@ -15,6 +15,13 @@
       "when": 1796753283184,
       "tag": "0001_auth_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796755014527,
+      "tag": "0002_onboarded_at",
+      "breakpoints": true
     }
   ]
 }

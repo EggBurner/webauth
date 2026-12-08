@@ -16,7 +16,7 @@ export default function SignInPage({ searchParams }: PageProps<"/signin">) {
       subhead={`Scored reports with ranked fixes. ${FREE_AUDITS} free audits when you sign up.`}
       legalLead="By continuing"
     >
-      {/* Only the form reads ?url=, so the rest of the page stays prerendered.
+      {/* Only the form reads ?url= and ?error=, so the rest of the page stays prerendered.
           The fallback is the same form without the URL, so nothing shifts. */}
       <Suspense fallback={<SignInForm />}>
         <SignInFormWithUrl searchParams={searchParams} />
@@ -26,6 +26,6 @@ export default function SignInPage({ searchParams }: PageProps<"/signin">) {
 }
 
 async function SignInFormWithUrl({ searchParams }: Pick<PageProps<"/signin">, "searchParams">) {
-  const auditUrl = firstParam((await searchParams).url);
-  return <SignInForm auditUrl={auditUrl} />;
+  const params = await searchParams;
+  return <SignInForm auditUrl={firstParam(params.url)} oauthError={firstParam(params.error)} />;
 }

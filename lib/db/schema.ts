@@ -45,6 +45,9 @@ export const users = pgTable("users", {
   companyName: text("company_name"),
   companyAddress: text("company_address"),
   teamSize: teamSizeEnum("team_size"),
+  // Set when /onboarding is finished (plan chosen, plus company details for
+  // Google users). Null sends the user to /onboarding.
+  onboardedAt: timestamp("onboarded_at", { mode: "date", withTimezone: true }),
   createdAt: timestamp("created_at", { mode: "date", withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -61,11 +61,12 @@ Why split into separate check functions: a PageSpeed call alone can take 15-40s,
 users              id, email unique, name, image, password_hash null, email_verified null,
                    session_version int default 0, company_name null, company_address null,
                    team_size('solo'|'2'|'3-5'|'6-20'|'21-50'|'50+') null,
-                   created_at                                      (Auth.js tables alongside)
+                   onboarded_at null, created_at                                      (Auth.js tables alongside)
                    -- password_hash is null for Google-only accounts
                    -- company fields are required at email sign-up; null only for Google
                       accounts that haven't finished onboarding (see 5 and 7)
                    -- session_version goes up by 1 on password reset; older JWTs are rejected
+                   -- onboarded_at is set when /onboarding is finished; null sends the user there
 password_reset_tokens  token_hash PK, user_id, expires_at, used_at null
                    -- store only a SHA-256 of the token; 1 hour expiry, single use
 email_verification_tokens  token_hash PK, user_id, expires_at, used_at null
@@ -97,7 +98,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 | Route | Purpose |
 |---|---|
 | `POST /api/auth/signup` | Email sign-up: company_name, company_address, team_size, email, password. Creates the user, sends the verification email |
-| `POST /api/onboarding` | Google accounts: save company_name, company_address, team_size on first sign-in |
+| `POST /api/onboarding` | Every new account: choose a plan (free, pack5, pack25, pro). Google accounts also save company_name, company_address, team_size. Sets onboarded_at |
 | `POST /api/audits` | Create audit, charge credit, kick off checks |
 | `GET /api/audits/:id` | Poll status + partial results (owner only) |
 | `GET /r/[slug]` | Public report page (SSR, `noindex` by default) |
@@ -124,7 +125,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 - Password reset: "Forgot password?" always answers "If that email has an account, we sent a link" so it doesn't reveal which emails exist. Reset link carries a random token (32 bytes), DB keeps only its hash, link expires in 1 hour and works once. A successful reset invalidates existing sessions.
 - Email verification: email/password signups get a verification link (random 32-byte token, hash stored, 24 hour expiry, single use). Opening it sets `email_verified`. Google accounts count as verified. Unverified users can sign in, but the signup_bonus credits are only granted once the email is verified, so throwaway addresses can't farm free audits. "Resend link" is rate limited via `auth_attempts`: max 3 per user per hour. Forgot-password requests are limited the same way per email.
 - Sign-up: validate on the server, not just in the form. company_name and company_address are required, trimmed, max 200 characters each; team_size must be one of the enum values. Answer the same way whether or not the email already exists (send existing users a "you already have an account" email instead).
-- Onboarding: a signed-in user with no company_name is sent to `/onboarding` before the dashboard or any audit, so Google accounts provide the same company details.
+- Onboarding: a signed-in user with no onboarded_at is sent to `/onboarding` (by `proxy.ts`, from the JWT) before the dashboard or any audit. Everyone picks a plan there; Google accounts also give the company details that email sign-ups gave on `/signup`. The server decides whether company details are required, not the form.
 - Credentials provider requires JWT sessions in Auth.js (no database sessions); to invalidate sessions after a reset, store a `session_version` on the user and check it in the `jwt` callback.
 - Webhook: raw body signature check + event-id idempotency.
 - Public reports `noindex` unless the owner opts in.

@@ -25,6 +25,10 @@ export const PRO = {
   stripePriceEnv: "STRIPE_PRICE_PRO",
 };
 
+// The choices on /onboarding. Paid ones go to Stripe Checkout once billing exists.
+export const PLAN_IDS = ["free", ...PACKS.map((p) => p.id), PRO.id] as const;
+export type PlanId = "free" | Pack["id"] | typeof PRO.id;
+
 export function formatPrice(cents: number): string {
   return cents % 100 === 0
     ? `$${cents / 100}`

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { useState, type FormEvent } from "react";
 import {
   Divider,
@@ -16,17 +18,30 @@ import {
   textLink,
 } from "@/components/AuthControls";
 import { withAuditUrl } from "@/components/AuthShell";
+import { AFTER_SIGN_IN } from "@/lib/auth/routes";
 
-// Layout only: no auth backend is wired yet. Submitting validates the
-// fields and shows the loading state so every design state can be seen.
+const WRONG_CREDENTIALS = "Incorrect email or password.";
+const RATE_LIMITED = "Too many attempts, try again later.";
 
-export function SignInForm({ auditUrl }: { auditUrl?: string }) {
+// `oauthError` is the ?error= Auth.js adds when Google sign-in fails and it
+// sends the user back here.
+export function SignInForm({ auditUrl, oauthError }: { auditUrl?: string; oauthError?: string }) {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(
+    oauthError ? "Google sign-in didn't work. Try again." : null,
+  );
   const [loading, setLoading] = useState(false);
+  const destination = withAuditUrl(AFTER_SIGN_IN, auditUrl);
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function signInWithGoogle() {
+    setFormError(null);
+    setLoading(true);
+    void signIn("google", { redirectTo: destination });
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const email = (form.elements.namedItem("email") as HTMLInputElement).value.trim();
@@ -44,12 +59,21 @@ export function SignInForm({ auditUrl }: { auditUrl?: string }) {
       return;
     }
 
-    // TODO: replace with the real sign-in call (Auth.js).
     setLoading(true);
-    window.setTimeout(() => {
+    try {
+      const result = await signIn("credentials", { email, password, redirect: false });
+      if (result?.error) {
+        setFormError(result.code === "rate_limited" ? RATE_LIMITED : WRONG_CREDENTIALS);
+        setLoading(false);
+        return;
+      }
+      // The proxy sends users without company details to /onboarding from here.
+      router.replace(destination);
+      router.refresh();
+    } catch {
+      setFormError("Something went wrong. Try again.");
       setLoading(false);
-      setFormError("Incorrect email or password.");
-    }, 1200);
+    }
   }
 
   return (
@@ -59,7 +83,7 @@ export function SignInForm({ auditUrl }: { auditUrl?: string }) {
         <p className="text-16 text-muted">Sign in to your WebAuth account.</p>
       </div>
 
-      <button type="button" disabled={loading} className={secondaryButton}>
+      <button type="button" disabled={loading} onClick={signInWithGoogle} className={secondaryButton}>
         <GoogleIcon />
         Continue with Google
       </button>

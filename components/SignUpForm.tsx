@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Eye, EyeOff, MailCheck } from "lucide-react";
-import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from "react";
+import { signIn } from "next-auth/react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Divider,
   EMAIL,
@@ -16,40 +17,30 @@ import {
   textLink,
 } from "@/components/AuthControls";
 import { withAuditUrl } from "@/components/AuthShell";
+import { CompanyFields, TextField, validateCompany } from "@/components/CompanyFields";
+import { AFTER_SIGN_IN } from "@/lib/auth/routes";
 import { FREE_AUDITS } from "@/lib/pricing";
 
-// Layout only: no auth backend is wired yet. Submitting validates the
-// fields, shows the loading state, then the "check your email" step.
+// Submitting posts to /api/auth/signup, signs in with the same credentials,
+// then shows the "check your email" step.
 //
-// The real call must answer the same way whether or not the email already
-// has an account (docs/WebAuth-Architecture.md, section 6): the server emails
-// existing users a "you already have an account" note instead of saying so
-// here, so the form can't be used to find out who has signed up.
+// The screen is the same whether or not the email already had an account
+// (docs/WebAuth-Architecture.md, section 7): the server will email existing
+// users a "you already have an account" note instead of saying so here, so
+// the form can't be used to find out who has signed up. For the same reason
+// a failed sign-in after sign-up isn't shown: "Continue" goes to /signin,
+// which the proxy skips for users who are signed in.
 
 const MIN_PASSWORD = 8;
 const RESEND_COOLDOWN = 30; // seconds
-
-// Non-overlapping bands; `value` is what gets stored.
-const TEAM_SIZES = [
-  { value: "solo", label: "Just me" },
-  { value: "2", label: "2" },
-  { value: "3-5", label: "3-5" },
-  { value: "6-20", label: "6-20" },
-  { value: "21-50", label: "21-50" },
-  { value: "50+", label: "50+" },
-] as const;
 
 type FieldName = "companyName" | "companyAddress" | "teamSize" | "email" | "password";
 type Errors = Partial<Record<FieldName, string>>;
 
 // Checked in page order so focus lands on the first problem.
 function validate(data: FormData): Errors {
-  const text = (name: FieldName) => String(data.get(name) ?? "").trim();
-  const errors: Errors = {};
-  if (!text("companyName")) errors.companyName = "Enter your company name";
-  if (!text("companyAddress")) errors.companyAddress = "Enter your company address";
-  if (!text("teamSize")) errors.teamSize = "Choose your team size";
-  if (!EMAIL.test(text("email"))) errors.email = "Enter a valid email address";
+  const errors: Errors = validateCompany(data);
+  if (!EMAIL.test(String(data.get("email") ?? "").trim())) errors.email = "Enter a valid email address";
   if (String(data.get("password") ?? "").length < MIN_PASSWORD) {
     errors.password = `Use at least ${MIN_PASSWORD} characters`;
   }
@@ -72,7 +63,13 @@ export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
       return next;
     });
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function signInWithGoogle() {
+    setFormError(null);
+    setLoading(true);
+    void signIn("google", { redirectTo: withAuditUrl(AFTER_SIGN_IN, auditUrl) });
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
@@ -89,19 +86,51 @@ export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
       return;
     }
 
-    // TODO: replace with the real sign-up call (Auth.js Credentials + a
-    // POST that creates the user and company and sends the verification
-    // email). Send companyName, companyAddress, teamSize, email, password.
-    setEmail(String(data.get("email")).trim());
+    const values = {
+      companyName: String(data.get("companyName")).trim(),
+      companyAddress: String(data.get("companyAddress")).trim(),
+      teamSize: String(data.get("teamSize")),
+      email: String(data.get("email")).trim(),
+      password: String(data.get("password")),
+    };
+    setEmail(values.email);
     setLoading(true);
-    window.setTimeout(() => {
+    try {
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { errors?: Errors };
+        if (body.errors && Object.keys(body.errors).length > 0) setErrors(body.errors);
+        else setFormError("Something went wrong. Try again.");
+        setLoading(false);
+        return;
+      }
+      // Sets the session cookie when the account is new. The result is
+      // ignored on purpose (see the note at the top of this file).
+      await signIn("credentials", {
+        email: values.email,
+        password: values.password,
+        redirect: false,
+      }).catch(() => undefined);
       setLoading(false);
       setStep("sent");
-    }, 1200);
+    } catch {
+      setFormError("Something went wrong. Try again.");
+      setLoading(false);
+    }
   }
 
   if (step === "sent") {
-    return <CheckEmail email={email} onChangeEmail={() => setStep("form")} />;
+    return (
+      <CheckEmail
+        email={email}
+        continueHref={withAuditUrl("/signin", auditUrl)}
+        onChangeEmail={() => setStep("form")}
+      />
+    );
   }
 
   return (
@@ -113,7 +142,7 @@ export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
         </p>
       </div>
 
-      <button type="button" disabled={loading} className={secondaryButton}>
+      <button type="button" disabled={loading} onClick={signInWithGoogle} className={secondaryButton}>
         <GoogleIcon />
         Continue with Google
       </button>
@@ -123,61 +152,15 @@ export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
         {auditUrl && <input type="hidden" name="url" value={auditUrl} />}
 
-        <TextField
-          name="companyName"
-          label="Company name"
-          autoComplete="organization"
-          maxLength={200}
-          placeholder="Acme Studio"
-          error={errors.companyName}
+        <CompanyFields
+          idPrefix="signup"
+          errors={errors}
           disabled={loading}
-          onChange={clearError("companyName")}
+          onFieldChange={clearError}
         />
 
         <TextField
-          name="companyAddress"
-          label="Company address"
-          autoComplete="street-address"
-          maxLength={200}
-          placeholder="Street, city, country"
-          error={errors.companyAddress}
-          disabled={loading}
-          onChange={clearError("companyAddress")}
-        />
-
-        <fieldset
-          disabled={loading}
-          aria-describedby={errors.teamSize ? "signup-teamSize-error" : undefined}
-          className="flex flex-col gap-1.5"
-        >
-          <legend className={`${label} mb-1.5`}>Team size</legend>
-          <div className="grid grid-cols-3 gap-2">
-            {TEAM_SIZES.map((size) => (
-              <label key={size.value} className="relative">
-                <input
-                  type="radio"
-                  name="teamSize"
-                  value={size.value}
-                  required
-                  onChange={clearError("teamSize")}
-                  className="peer sr-only"
-                />
-                <span
-                  className={`flex h-12 cursor-pointer items-center justify-center rounded-sm border bg-paper px-2 text-16 text-ink transition-colors duration-150 ease-out hover:border-muted peer-checked:border-2 peer-checked:border-accent-deep peer-checked:bg-accent-soft peer-checked:font-semibold peer-checked:text-accent-soft-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent-deep peer-disabled:cursor-not-allowed peer-disabled:bg-wash peer-disabled:text-muted ${errors.teamSize ? "border-bad" : "border-line"}`}
-                >
-                  {size.label}
-                </span>
-              </label>
-            ))}
-          </div>
-          {errors.teamSize && (
-            <p id="signup-teamSize-error" className="text-14 font-semibold text-bad">
-              {errors.teamSize}
-            </p>
-          )}
-        </fieldset>
-
-        <TextField
+          id="signup-email"
           name="email"
           label="Email"
           type="email"
@@ -249,42 +232,15 @@ export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
   );
 }
 
-function TextField({
-  name,
-  label: text,
-  error,
-  ...input
+function CheckEmail({
+  email,
+  continueHref,
+  onChangeEmail,
 }: {
-  name: FieldName;
-  label: string;
-  error?: string;
-} & Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "id" | "className">) {
-  const id = `signup-${name}`;
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className={label}>
-        {text}
-      </label>
-      <input
-        id={id}
-        name={name}
-        type="text"
-        required
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className={field}
-        {...input}
-      />
-      {error && (
-        <p id={`${id}-error`} className="text-14 font-semibold text-bad">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEmail: () => void }) {
+  email: string;
+  continueHref: string;
+  onChangeEmail: () => void;
+}) {
   const [cooldown, setCooldown] = useState(RESEND_COOLDOWN);
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
@@ -318,6 +274,10 @@ function CheckEmail({ email, onChangeEmail }: { email: string; onChangeEmail: ()
       </div>
 
       <div className="flex flex-col gap-2">
+        {/* A full page load, so the proxy sees the new session cookie. */}
+        <a href={continueHref} className={primaryButton}>
+          Continue
+        </a>
         <button
           type="button"
           onClick={resend}
