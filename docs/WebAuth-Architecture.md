@@ -12,7 +12,7 @@ Goal: a real SaaS (auth + Stripe credits + subscription + webhooks) that doubles
 | Auth | Auth.js: Google provider + Credentials provider (email + password), JWT sessions | Free, familiar sign-in for users who don't use Google |
 | Payments | Stripe Checkout + Billing Portal + webhooks | The skill you want to show |
 | Email | Brevo SMTP via Nodemailer | Password reset links, email verification + report emails. Free tier (~300/day), verify a single sender address, no domain needed, keeps your own domains' reputation untouched |
-| Rate limit | Upstash Redis (free) | Cheap sliding-window limiter |
+| Rate limit | Postgres queries (no extra service) | Credits already cap free and pack users; Pro gets an hourly cap counted on `audits`; sign-in and email limits use a small `auth_attempts` table |
 | PDF | `@react-pdf/renderer` in a Node route | Works on serverless |
 | Lighthouse data | Google PageSpeed Insights API (free key) | No need to run Chrome yourself |
 | Scheduler | cron-job.org -> `/api/sweep` every minute | Free cron, Vercel Hobby cron is daily only |
@@ -80,9 +80,13 @@ audits             id, user_id, url, domain, status('queued'|'running'|'done'|'f
 audit_checks       id, audit_id, kind('psi'|'page'|'links'|'security'),
                    status, result jsonb, duration_ms, error null
 stripe_events      id PK (Stripe event id), type, processed_at
+auth_attempts      id, kind('signin_email'|'signin_ip'|'resend_verification'|'password_reset'),
+                   key (email, IP or user id), created_at
+                   -- rate limiting without Redis: count rows for (kind, key) in the window;
+                      /api/sweep deletes rows older than 1 day
 ```
 
-Entitlement rule: active subscription (Pro) => audit allowed (fair-use cap ~200/month); otherwise needs credit_ledger balance >= 1. Credit check and the -1 ledger insert happen in one transaction to prevent double spend.
+Entitlement rule: active subscription (Pro) => audit allowed, up to 10 audits per rolling hour (count the user's `audits` rows with `created_at > now() - interval '1 hour'`, answer 429 if over); otherwise needs credit_ledger balance >= 1. Credit check and the -1 ledger insert happen in one transaction to prevent double spend.
 
 ## 4. Score model
 
@@ -113,12 +117,12 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 ## 7. Security (the part clients will actually check)
 
 - **SSRF guard** (users submit arbitrary URLs): only http/https on ports 80/443; resolve DNS and reject private/loopback/link-local ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1, fc00::/7); re-validate after every redirect (max 5); 2 MB response cap; 8s per-request timeout.
-- Rate limit: anonymous/IP and per-user per-hour limits via Upstash.
+- Rate limit (no Redis): audits need a signed-in account, and free/pack users spend a credit per audit, so credits are the limit. Pro is capped at 10 audits per rolling hour via a count on `audits` (429 when over). Bots farming the 2 free audits are handled by requiring Google sign-in or a verified email before the signup_bonus is granted, not by per-IP limits.
 - Internal endpoints reject requests without the shared secret.
 - Passwords: hash with argon2id (`@node-rs/argon2`); minimum 8 characters, no other composition rules. Never log or return the hash.
-- Sign-in: same generic error for unknown email and wrong password ("Incorrect email or password."); rate limit attempts per IP and per email via Upstash.
+- Sign-in: same generic error for unknown email and wrong password ("Incorrect email or password."); rate limit failed attempts via `auth_attempts`: max 5 per email and 20 per IP per 15 minutes, then answer "Too many attempts, try again later."
 - Password reset: "Forgot password?" always answers "If that email has an account, we sent a link" so it doesn't reveal which emails exist. Reset link carries a random token (32 bytes), DB keeps only its hash, link expires in 1 hour and works once. A successful reset invalidates existing sessions.
-- Email verification: email/password signups get a verification link (random 32-byte token, hash stored, 24 hour expiry, single use). Opening it sets `email_verified`. Google accounts count as verified. Unverified users can sign in, but the signup_bonus credits are only granted once the email is verified, so throwaway addresses can't farm free audits. "Resend link" is rate limited.
+- Email verification: email/password signups get a verification link (random 32-byte token, hash stored, 24 hour expiry, single use). Opening it sets `email_verified`. Google accounts count as verified. Unverified users can sign in, but the signup_bonus credits are only granted once the email is verified, so throwaway addresses can't farm free audits. "Resend link" is rate limited via `auth_attempts`: max 3 per user per hour. Forgot-password requests are limited the same way per email.
 - Sign-up: validate on the server, not just in the form. company_name and company_address are required, trimmed, max 200 characters each; team_size must be one of the enum values. Answer the same way whether or not the email already exists (send existing users a "you already have an account" email instead).
 - Onboarding: a signed-in user with no company_name is sent to `/onboarding` before the dashboard or any audit, so Google accounts provide the same company details.
 - Credentials provider requires JWT sessions in Auth.js (no database sessions); to invalidate sessions after a reset, store a `session_version` on the user and check it in the `jwt` callback.
@@ -138,7 +142,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 /api                      <- Go functions
   checks/{psi,page,links,security}.go
 /internal/ssrf            <- shared Go guard (also mirrored in TS for the route handler)
-/lib  db.ts, stripe.ts, entitlements.ts, scoring.ts, mailer.ts (Nodemailer transport)
+/lib  db/{index,schema}.ts, stripe.ts, entitlements.ts, scoring.ts, mailer.ts (Nodemailer transport)
 /drizzle                  <- migrations
 ```
 
@@ -148,7 +152,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 2. Audit pipeline with `page` check only (end-to-end working, no payments)
 3. Add `psi`, `links`, `security`; scoring + report page
 4. Stripe test mode: credit packs -> webhook -> ledger; then Pro subscription + portal
-5. PDF + white-label, `/api/sweep`, rate limits
+5. PDF + white-label, `/api/sweep` (also clears old `auth_attempts` rows), Pro hourly cap
 6. Record a 60-90s demo: audit a site, hit 0 credits, buy a pack, webhook fires, audit runs. Run it on a real prospect for the outreach email.
 
 ## 10. Known caveats
