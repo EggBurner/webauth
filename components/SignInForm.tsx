@@ -1,0 +1,148 @@
+"use client";
+
+import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import {
+  Divider,
+  EMAIL,
+  FormAlert,
+  GoogleIcon,
+  Spinner,
+  field,
+  label,
+  primaryButton,
+  secondaryButton,
+  textLink,
+} from "@/components/AuthControls";
+import { withAuditUrl } from "@/components/AuthShell";
+
+// Layout only: no auth backend is wired yet. Submitting validates the
+// fields and shows the loading state so every design state can be seen.
+
+export function SignInForm({ auditUrl }: { auditUrl?: string }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const email = (form.elements.namedItem("email") as HTMLInputElement).value.trim();
+    const password = (form.elements.namedItem("password") as HTMLInputElement).value;
+
+    setFormError(null);
+    if (!EMAIL.test(email)) {
+      setEmailError("Enter a valid email address");
+      (form.elements.namedItem("email") as HTMLInputElement).focus();
+      return;
+    }
+    setEmailError(null);
+    if (!password) {
+      setFormError("Enter your password.");
+      return;
+    }
+
+    // TODO: replace with the real sign-in call (Auth.js).
+    setLoading(true);
+    window.setTimeout(() => {
+      setLoading(false);
+      setFormError("Incorrect email or password.");
+    }, 1200);
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-28 font-bold tracking-[-0.01em]">Welcome back</h1>
+        <p className="text-16 text-muted">Sign in to your WebAuth account.</p>
+      </div>
+
+      <button type="button" disabled={loading} className={secondaryButton}>
+        <GoogleIcon />
+        Continue with Google
+      </button>
+
+      <Divider />
+
+      <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
+        {auditUrl && <input type="hidden" name="url" value={auditUrl} />}
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="signin-email" className={label}>
+            Email
+          </label>
+          <input
+            id="signin-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@company.com"
+            disabled={loading}
+            aria-invalid={emailError ? true : undefined}
+            aria-describedby={emailError ? "signin-email-error" : undefined}
+            onChange={() => emailError && setEmailError(null)}
+            className={field}
+          />
+          {emailError && (
+            <p id="signin-email-error" className="text-14 font-semibold text-bad">
+              {emailError}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="signin-password" className={label}>
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className={`text-14 ${textLink}`}
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <input
+              id="signin-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              disabled={loading}
+              className={`${field} pr-12`}
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute top-1/2 right-1 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-sm text-muted hover:text-ink"
+            >
+              {showPassword ? (
+                <EyeOff className="size-4" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Eye className="size-4" strokeWidth={2} aria-hidden="true" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {formError && <FormAlert>{formError}</FormAlert>}
+
+        <button type="submit" disabled={loading} className={primaryButton}>
+          {loading && <Spinner />}
+          {loading ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
+
+      <p className="text-center text-14 text-muted">
+        Don&apos;t have an account?{" "}
+        <Link href={withAuditUrl("/signup", auditUrl)} className={textLink}>
+          Sign up
+        </Link>
+      </p>
+    </div>
+  );
+}

@@ -9,9 +9,9 @@ Goal: a real SaaS (auth + Stripe credits + subscription + webhooks) that doubles
 | Frontend + API | Next.js (App Router), TypeScript, Tailwind | Your main skill, deploys free on Vercel |
 | Go checks | Go serverless functions in `/api/*.go` (Vercel Go runtime) | Shows Go skill, no extra hosting |
 | DB | Neon Postgres + Drizzle ORM | Free tier, serverless-friendly |
-| Auth | Auth.js (Google + email magic link via Nodemailer provider) | Free, simple |
+| Auth | Auth.js: Google provider + Credentials provider (email + password), JWT sessions | Free, familiar sign-in for users who don't use Google |
 | Payments | Stripe Checkout + Billing Portal + webhooks | The skill you want to show |
-| Email | Brevo SMTP via Nodemailer | Magic links + report emails. Free tier (~300/day), verify a single sender address, no domain needed, keeps your own domains' reputation untouched |
+| Email | Brevo SMTP via Nodemailer | Password reset links, email verification + report emails. Free tier (~300/day), verify a single sender address, no domain needed, keeps your own domains' reputation untouched |
 | Rate limit | Upstash Redis (free) | Cheap sliding-window limiter |
 | PDF | `@react-pdf/renderer` in a Node route | Works on serverless |
 | Lighthouse data | Google PageSpeed Insights API (free key) | No need to run Chrome yourself |
@@ -58,7 +58,18 @@ Why split into separate check functions: a PageSpeed call alone can take 15-40s,
 ## 3. Data model
 
 ```
-users              id, email, name, image, created_at              (Auth.js tables alongside)
+users              id, email unique, name, image, password_hash null, email_verified null,
+                   session_version int default 0, company_name null, company_address null,
+                   team_size('solo'|'2'|'3-5'|'6-20'|'21-50'|'50+') null,
+                   created_at                                      (Auth.js tables alongside)
+                   -- password_hash is null for Google-only accounts
+                   -- company fields are required at email sign-up; null only for Google
+                      accounts that haven't finished onboarding (see 5 and 7)
+                   -- session_version goes up by 1 on password reset; older JWTs are rejected
+password_reset_tokens  token_hash PK, user_id, expires_at, used_at null
+                   -- store only a SHA-256 of the token; 1 hour expiry, single use
+email_verification_tokens  token_hash PK, user_id, expires_at, used_at null
+                   -- same rules as reset tokens; 24 hour expiry, single use
 customers          user_id PK, stripe_customer_id unique
 subscriptions      user_id, stripe_sub_id unique, status, plan('pro'), current_period_end
 credit_ledger      id, user_id, delta int, reason('purchase'|'audit'|'refund'|'signup_bonus'),
@@ -81,6 +92,8 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 
 | Route | Purpose |
 |---|---|
+| `POST /api/auth/signup` | Email sign-up: company_name, company_address, team_size, email, password. Creates the user, sends the verification email |
+| `POST /api/onboarding` | Google accounts: save company_name, company_address, team_size on first sign-in |
 | `POST /api/audits` | Create audit, charge credit, kick off checks |
 | `GET /api/audits/:id` | Poll status + partial results (owner only) |
 | `GET /r/[slug]` | Public report page (SSR, `noindex` by default) |
@@ -102,6 +115,13 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 - **SSRF guard** (users submit arbitrary URLs): only http/https on ports 80/443; resolve DNS and reject private/loopback/link-local ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1, fc00::/7); re-validate after every redirect (max 5); 2 MB response cap; 8s per-request timeout.
 - Rate limit: anonymous/IP and per-user per-hour limits via Upstash.
 - Internal endpoints reject requests without the shared secret.
+- Passwords: hash with argon2id (`@node-rs/argon2`); minimum 8 characters, no other composition rules. Never log or return the hash.
+- Sign-in: same generic error for unknown email and wrong password ("Incorrect email or password."); rate limit attempts per IP and per email via Upstash.
+- Password reset: "Forgot password?" always answers "If that email has an account, we sent a link" so it doesn't reveal which emails exist. Reset link carries a random token (32 bytes), DB keeps only its hash, link expires in 1 hour and works once. A successful reset invalidates existing sessions.
+- Email verification: email/password signups get a verification link (random 32-byte token, hash stored, 24 hour expiry, single use). Opening it sets `email_verified`. Google accounts count as verified. Unverified users can sign in, but the signup_bonus credits are only granted once the email is verified, so throwaway addresses can't farm free audits. "Resend link" is rate limited.
+- Sign-up: validate on the server, not just in the form. company_name and company_address are required, trimmed, max 200 characters each; team_size must be one of the enum values. Answer the same way whether or not the email already exists (send existing users a "you already have an account" email instead).
+- Onboarding: a signed-in user with no company_name is sent to `/onboarding` before the dashboard or any audit, so Google accounts provide the same company details.
+- Credentials provider requires JWT sessions in Auth.js (no database sessions); to invalidate sessions after a reset, store a `session_version` on the user and check it in the `jwt` callback.
 - Webhook: raw body signature check + event-id idempotency.
 - Public reports `noindex` unless the owner opts in.
 - No secrets in the client bundle; Stripe keys and SMTP credentials server-only.
@@ -111,6 +131,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 ```
 /app
   (marketing)/page.tsx, pricing/page.tsx
+  (auth)/signin, signup, forgot-password, reset-password, verify-email, onboarding
   (app)/dashboard, audits/[id]
   r/[slug]/page.tsx
   api/audits, api/stripe/{checkout,portal,webhook}, api/sweep
@@ -123,7 +144,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 
 ## 9. Build order
 
-1. Schema + Auth.js + dashboard shell
+1. Schema + Auth.js (Google + email/password, reset and email verification flows) + dashboard shell
 2. Audit pipeline with `page` check only (end-to-end working, no payments)
 3. Add `psi`, `links`, `security`; scoring + report page
 4. Stripe test mode: credit packs -> webhook -> ledger; then Pro subscription + portal

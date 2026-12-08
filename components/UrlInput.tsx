@@ -62,7 +62,7 @@ export function UrlInput({
       input.focus();
       return;
     }
-    // Logged-out users go to sign-in with the URL kept, so the audit
+    // Logged-out users go to sign-up with the URL kept, so the audit
     // starts right after (design.md 5.1).
     input.value = result.url!;
     setError(null);
@@ -70,7 +70,7 @@ export function UrlInput({
 
   return (
     <form
-      action="/signin"
+      action="/signup"
       method="get"
       noValidate
       onSubmit={onSubmit}
