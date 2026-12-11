@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { AFTER_SIGN_IN } from "@/lib/auth/routes";
+import { grantSignupBonus } from "@/lib/credits";
 import { parseCompany, parsePlan, type FieldErrors } from "@/lib/auth/validation";
 
 // POST /api/onboarding: finishes onboarding for the signed-in user.
@@ -29,7 +30,11 @@ export async function POST(request: Request) {
   }
 
   const [user] = await db
-    .select({ companyName: users.companyName, onboardedAt: users.onboardedAt })
+    .select({
+      companyName: users.companyName,
+      onboardedAt: users.onboardedAt,
+      emailVerified: users.emailVerified,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
@@ -55,6 +60,11 @@ export async function POST(request: Request) {
       .set({ onboardedAt: new Date(), ...(company?.ok ? company.data : {}) })
       .where(and(eq(users.id, userId), isNull(users.onboardedAt)));
   }
+
+  // Backstop for the grant in auth.ts linkAccount: every verified account
+  // leaves onboarding with its free audits. Unverified email sign-ups get
+  // them when they open the verification link.
+  if (user.emailVerified) await grantSignupBonus(userId);
 
   // TODO (Stripe step): for pack5, pack25 and pro, create a Checkout Session
   // and answer with its URL. If the user leaves Checkout they are simply on

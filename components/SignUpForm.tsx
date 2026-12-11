@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { Eye, EyeOff, MailCheck } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { signIn } from "next-auth/react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   Divider,
   EMAIL,
@@ -18,21 +18,19 @@ import {
 } from "@/components/AuthControls";
 import { withAuditUrl } from "@/components/AuthShell";
 import { CompanyFields, TextField, validateCompany } from "@/components/CompanyFields";
-import { AFTER_SIGN_IN } from "@/lib/auth/routes";
+import { AFTER_SIGN_IN, ONBOARDING } from "@/lib/auth/routes";
 import { FREE_AUDITS } from "@/lib/pricing";
 
 // Submitting posts to /api/auth/signup, signs in with the same credentials,
-// then shows the "check your email" step.
+// then goes to /onboarding, which says the verification link was sent and
+// asks for a plan on the same page.
 //
-// The screen is the same whether or not the email already had an account
-// (docs/WebAuth-Architecture.md, section 7): the server will email existing
-// users a "you already have an account" note instead of saying so here, so
-// the form can't be used to find out who has signed up. For the same reason
-// a failed sign-in after sign-up isn't shown: "Continue" goes to /signin,
-// which the proxy skips for users who are signed in.
+// Nothing here differs whether or not the email already had an account
+// (docs/WebAuth-Architecture.md, section 7): the server emails existing users
+// a "you already have an account" note instead. If the sign-in fails, the
+// proxy sends /onboarding on to /signin, so no error is shown here either.
 
 const MIN_PASSWORD = 8;
-const RESEND_COOLDOWN = 30; // seconds
 
 type FieldName = "companyName" | "companyAddress" | "teamSize" | "email" | "password";
 type Errors = Partial<Record<FieldName, string>>;
@@ -48,8 +46,6 @@ function validate(data: FormData): Errors {
 }
 
 export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
-  const [step, setStep] = useState<"form" | "sent">("form");
-  const [email, setEmail] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -93,7 +89,6 @@ export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
       email: String(data.get("email")).trim(),
       password: String(data.get("password")),
     };
-    setEmail(values.email);
     setLoading(true);
     try {
       const response = await fetch("/api/auth/signup", {
@@ -115,22 +110,13 @@ export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
         password: values.password,
         redirect: false,
       }).catch(() => undefined);
-      setLoading(false);
-      setStep("sent");
+      // A full page load, so the proxy sees the new session cookie.
+      // The button keeps its spinner until the page changes.
+      window.location.assign(withAuditUrl(ONBOARDING, auditUrl));
     } catch {
       setFormError("Something went wrong. Try again.");
       setLoading(false);
     }
-  }
-
-  if (step === "sent") {
-    return (
-      <CheckEmail
-        email={email}
-        continueHref={withAuditUrl("/signin", auditUrl)}
-        onChangeEmail={() => setStep("form")}
-      />
-    );
   }
 
   return (
@@ -166,7 +152,6 @@ export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
           type="email"
           autoComplete="email"
           placeholder="you@company.com"
-          defaultValue={email}
           error={errors.email}
           disabled={loading}
           onChange={clearError("email")}
@@ -227,76 +212,6 @@ export function SignUpForm({ auditUrl }: { auditUrl?: string }) {
         <Link href={withAuditUrl("/signin", auditUrl)} className={textLink}>
           Sign in
         </Link>
-      </p>
-    </div>
-  );
-}
-
-function CheckEmail({
-  email,
-  continueHref,
-  onChangeEmail,
-}: {
-  email: string;
-  continueHref: string;
-  onChangeEmail: () => void;
-}) {
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN);
-  const [resending, setResending] = useState(false);
-  const [resent, setResent] = useState(false);
-
-  useEffect(() => {
-    if (cooldown <= 0) return;
-    const timer = window.setTimeout(() => setCooldown((s) => s - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [cooldown]);
-
-  function resend() {
-    // TODO: call the rate-limited "resend verification email" endpoint.
-    setResending(true);
-    window.setTimeout(() => {
-      setResending(false);
-      setResent(true);
-      setCooldown(RESEND_COOLDOWN);
-    }, 800);
-  }
-
-  return (
-    <div className="flex w-full flex-col gap-6">
-      <MailCheck className="size-10 text-accent-deep" strokeWidth={1.75} aria-hidden="true" />
-
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-28 font-bold tracking-[-0.01em]">Check your email</h1>
-        <p className="text-16 text-muted text-pretty">
-          We sent a link to <span className="font-semibold text-ink">{email}</span>. Open it
-          to verify your address and unlock your {FREE_AUDITS} free audits.
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        {/* A full page load, so the proxy sees the new session cookie. */}
-        <a href={continueHref} className={primaryButton}>
-          Continue
-        </a>
-        <button
-          type="button"
-          onClick={resend}
-          disabled={cooldown > 0 || resending}
-          className={secondaryButton}
-        >
-          {resending && <Spinner />}
-          {cooldown > 0 ? `Resend link in ${cooldown}s` : "Resend link"}
-        </button>
-        <p role="status" className="min-h-5 text-center text-14 text-muted">
-          {resent && !resending ? "Sent again. It can take a minute to arrive." : ""}
-        </p>
-      </div>
-
-      <p className="text-center text-14 text-muted">
-        Wrong email?{" "}
-        <button type="button" onClick={onChangeEmail} className={textLink}>
-          Use a different one
-        </button>
       </p>
     </div>
   );

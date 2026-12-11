@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
+import { SESSION_ENDED } from "@/lib/auth/session-cookie";
 import { firstParam } from "@/components/AuthShell";
 import { Logo } from "@/components/Logo";
 import { OnboardingForm } from "@/components/OnboardingForm";
@@ -43,7 +44,7 @@ async function Onboarding({ searchParams }: Pick<PageProps<"/onboarding">, "sear
   // The proxy already redirects on the cookie; this checks the database,
   // which is the real answer.
   const session = await auth();
-  if (!session?.user?.id) redirect("/signin");
+  if (!session?.user?.id) redirect(SESSION_ENDED);
 
   const [user] = await db
     .select({
@@ -55,7 +56,7 @@ async function Onboarding({ searchParams }: Pick<PageProps<"/onboarding">, "sear
     .from(users)
     .where(eq(users.id, session.user.id))
     .limit(1);
-  if (!user) redirect("/signin");
+  if (!user) redirect(SESSION_ENDED);
   if (user.onboardedAt) redirect(AFTER_SIGN_IN);
 
   return (

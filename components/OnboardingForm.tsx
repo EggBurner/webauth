@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { MailCheck } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useState, type FormEvent } from "react";
 import { FormAlert, Spinner, primaryButton, textLink } from "@/components/AuthControls";
@@ -142,6 +143,18 @@ export function OnboardingForm({
           </button>
         </p>
       </div>
+
+      {/* Email sign-ups land here straight from /signup. The link can wait:
+          picking a plan doesn't need it. A new link can be sent from the dashboard. */}
+      {!emailVerified && (
+        <div role="status" className="flex items-start gap-3 rounded-sm border border-line bg-wash p-4">
+          <MailCheck className="mt-0.5 size-5 shrink-0 text-accent-deep" strokeWidth={2} aria-hidden="true" />
+          <p className="text-14 text-ink text-pretty">
+            <span className="font-semibold">Check your email.</span> We sent a verification link to{" "}
+            <span className="font-semibold">{email}</span>. Open it to get your {FREE_AUDITS} free audits.
+          </p>
+        </div>
+      )}
 
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-8">
         {needsCompany && (

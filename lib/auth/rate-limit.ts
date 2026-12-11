@@ -13,7 +13,7 @@ export const SIGNIN_WINDOW_MS = 15 * 60 * 1000;
 export const SIGNIN_MAX_PER_EMAIL = 5;
 export const SIGNIN_MAX_PER_IP = 20;
 
-async function attemptsSince(kind: Kind, key: string, windowMs: number) {
+export async function attemptsSince(kind: Kind, key: string, windowMs: number) {
   const [row] = await db
     .select({ n: count() })
     .from(authAttempts)

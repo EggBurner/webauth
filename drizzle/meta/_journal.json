@@ -22,6 +22,13 @@
       "when": 1796755014527,
       "tag": "0002_onboarded_at",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796927144494,
+      "tag": "0003_signup_bonus",
+      "breakpoints": true
     }
   ]
 }

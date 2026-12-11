@@ -13,6 +13,7 @@ import {
   verifyPassword,
 } from "@/lib/auth/password";
 import { clientIp, isSignInLimited, recordFailedSignIn } from "@/lib/auth/rate-limit";
+import { grantSignupBonus } from "@/lib/credits";
 
 // Its code reaches the browser as ?code=rate_limited, so SignInForm can show
 // "Too many attempts". Every other failure is the plain CredentialsSignin.
@@ -95,7 +96,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         .from(users)
         .where(eq(users.id, user.id))
         .limit(1);
-      if (!row || row.emailVerified) return;
+      if (!row) return;
+
+      // Google only returns verified addresses, so this account has earned
+      // its free audits (a no-op if it already has them).
+      await grantSignupBonus(user.id);
+      if (row.emailVerified) return;
 
       // Google proved this person owns the email, so it now counts as verified.
       // If a password was set while the email was still unverified, anyone

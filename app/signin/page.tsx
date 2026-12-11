@@ -27,5 +27,11 @@ export default function SignInPage({ searchParams }: PageProps<"/signin">) {
 
 async function SignInFormWithUrl({ searchParams }: Pick<PageProps<"/signin">, "searchParams">) {
   const params = await searchParams;
-  return <SignInForm auditUrl={firstParam(params.url)} oauthError={firstParam(params.error)} />;
+  return (
+    <SignInForm
+      auditUrl={firstParam(params.url)}
+      oauthError={firstParam(params.error)}
+      passwordReset={firstParam(params.reset) === "done"}
+    />
+  );
 }

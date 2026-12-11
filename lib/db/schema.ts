@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { AdapterAccountType } from "@auth/core/adapters";
 
 // ---------- Enums ----------
@@ -179,7 +180,11 @@ export const creditLedger = pgTable(
     stripeEventId: text("stripe_event_id").unique(),
     createdAt: timestamp("created_at", { mode: "date", withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("credit_ledger_user_id_idx").on(t.userId)],
+  (t) => [
+    index("credit_ledger_user_id_idx").on(t.userId),
+    // One signup bonus per user, so granting it twice is a no-op (lib/credits.ts).
+    uniqueIndex("credit_ledger_signup_bonus_idx").on(t.userId).where(sql`${t.reason} = 'signup_bonus'`),
+  ],
 );
 
 export const stripeEvents = pgTable("stripe_events", {

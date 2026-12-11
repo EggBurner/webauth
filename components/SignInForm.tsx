@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Eye, EyeOff } from "lucide-react";
+import { CircleCheck, Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState, type FormEvent } from "react";
@@ -24,8 +24,16 @@ const WRONG_CREDENTIALS = "Incorrect email or password.";
 const RATE_LIMITED = "Too many attempts, try again later.";
 
 // `oauthError` is the ?error= Auth.js adds when Google sign-in fails and it
-// sends the user back here.
-export function SignInForm({ auditUrl, oauthError }: { auditUrl?: string; oauthError?: string }) {
+// sends the user back here. `passwordReset` is set after /reset-password.
+export function SignInForm({
+  auditUrl,
+  oauthError,
+  passwordReset = false,
+}: {
+  auditUrl?: string;
+  oauthError?: string;
+  passwordReset?: boolean;
+}) {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -82,6 +90,16 @@ export function SignInForm({ auditUrl, oauthError }: { auditUrl?: string; oauthE
         <h1 className="text-28 font-bold tracking-[-0.01em]">Welcome back</h1>
         <p className="text-16 text-muted">Sign in to your WebAuth account.</p>
       </div>
+
+      {passwordReset && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-sm border border-line bg-wash p-3 text-14 font-semibold text-good"
+        >
+          <CircleCheck className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          Password changed. Sign in with the new one.
+        </div>
+      )}
 
       <button type="button" disabled={loading} onClick={signInWithGoogle} className={secondaryButton}>
         <GoogleIcon />
