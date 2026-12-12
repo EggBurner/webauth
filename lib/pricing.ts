@@ -20,7 +20,7 @@ export const PACKS: Pack[] = [
 
 export const PRO = {
   id: "pro" as const,
-  priceCents: 2200,
+  priceCents: 2000,
   fairUseCap: 200, // audits per month
   stripePriceEnv: "STRIPE_PRICE_PRO",
 };

@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { AFTER_SIGN_IN } from "@/lib/auth/routes";
 import { grantSignupBonus } from "@/lib/credits";
+import { BillingRefused, createCheckout, isPaidPlan } from "@/lib/billing";
+import { appUrl } from "@/lib/stripe";
 import { parseCompany, parsePlan, type FieldErrors } from "@/lib/auth/validation";
 
 // POST /api/onboarding: finishes onboarding for the signed-in user.
@@ -66,10 +68,20 @@ export async function POST(request: Request) {
   // them when they open the verification link.
   if (user.emailVerified) await grantSignupBonus(userId);
 
-  // TODO (Stripe step): for pack5, pack25 and pro, create a Checkout Session
-  // and answer with its URL. If the user leaves Checkout they are simply on
-  // the free plan, so onboarding is marked finished before paying.
   const url = new URL(request.url).searchParams.get("url");
   const next = url ? `${AFTER_SIGN_IN}?url=${encodeURIComponent(url)}` : AFTER_SIGN_IN;
+
+  // Paid plans go on to Stripe Checkout, which comes back to `next`. If the
+  // user leaves Checkout they are simply on the free plan, which is why
+  // onboarding is marked finished before paying.
+  if (isPaidPlan(plan.data)) {
+    try {
+      const checkoutUrl = await createCheckout({ userId, plan: plan.data, origin: appUrl(request), returnTo: next });
+      return Response.json({ next: checkoutUrl, plan: plan.data });
+    } catch (err) {
+      if (!(err instanceof BillingRefused)) console.error("onboarding checkout:", err);
+      return Response.json({ next: "/billing?checkout=error", plan: plan.data });
+    }
+  }
   return Response.json({ next, plan: plan.data });
 }

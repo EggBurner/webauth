@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Mail } from "lucide-react";
 import { firstParam } from "@/components/AuthShell";
+import { CheckoutNotice } from "@/components/app/CheckoutNotice";
 import { FirstRunBanner } from "@/components/app/FirstRunBanner";
 import { NewAuditForm } from "@/components/app/NewAuditForm";
 import { RecentAudits } from "@/components/app/RecentAudits";
@@ -42,6 +43,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
 
   return (
     <>
+      {/* Checkout for a pack bought from the audit form comes back here. */}
+      <CheckoutNotice status={firstParam(params.checkout)} plan={firstParam(params.plan)} />
       {access === "verify" && (
         <div className="flex items-start gap-2.5 rounded-sm border border-line bg-wash px-4 py-3 text-14 text-ink">
           <Mail className="mt-0.5 size-4 shrink-0 text-warn" strokeWidth={2} aria-hidden="true" />
@@ -96,7 +99,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/dashboard">, "search
             Sending reports to clients? Pro puts your logo and colors on them and adds PDF export.
           </p>
           <Link
-            href="/pricing"
+            href="/billing"
             className="inline-flex h-10 shrink-0 items-center justify-center rounded-sm border border-line bg-paper px-4 text-14 font-semibold text-ink transition-colors duration-150 ease-out hover:bg-wash"
           >
             See Pro

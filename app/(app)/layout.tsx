@@ -101,9 +101,8 @@ async function AccountStatus() {
             {account.balance} {account.balance === 1 ? "audit" : "audits"}
             <span className="sr-only"> left</span>
           </span>
-          {/* TODO (Stripe step): point at /billing once checkout exists. */}
           <Link
-            href="/pricing"
+            href="/billing"
             className="hidden h-10 items-center justify-center rounded-sm bg-accent px-4 text-14 font-semibold text-accent-ink transition-colors duration-150 ease-out hover:bg-accent-deep hover:text-accent-deep-ink sm:inline-flex"
           >
             Buy audits

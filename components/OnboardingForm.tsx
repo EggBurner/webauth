@@ -116,6 +116,11 @@ export function OnboardingForm({
       // Reading the session rewrites the JWT cookie with onboarded: true, so
       // the proxy lets the next page through instead of sending them back here.
       await fetch("/api/auth/session", { cache: "no-store" });
+      // Paid plans answer with a Stripe Checkout URL, which is another site.
+      if (/^https?:\/\//.test(result.next)) {
+        window.location.assign(result.next);
+        return;
+      }
       router.replace(result.next);
       router.refresh();
     } catch {
@@ -124,7 +129,7 @@ export function OnboardingForm({
     }
   }
 
-  const submitLabel = plan === "free" ? `Start with ${FREE_AUDITS} free audits` : "Continue";
+  const submitLabel = plan === "free" ? `Start with ${FREE_AUDITS} free audits` : "Continue to payment";
 
   return (
     <div className="flex flex-col gap-8">

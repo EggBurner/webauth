@@ -24,6 +24,8 @@ class Refused extends Error {
   constructor(
     readonly status: number,
     message: string,
+    // Lets the form react without matching on the message text.
+    readonly code?: "no_credits" | "unverified",
   ) {
     super(message);
   }
@@ -94,10 +96,9 @@ export async function POST(request: Request) {
           .from(creditLedger)
           .where(eq(creditLedger.userId, userId));
         if ((ledger?.balance ?? 0) < 1) {
-          throw new Refused(
-            402,
-            user.emailVerified ? "You're out of audits." : `Verify your email to get your ${FREE_AUDITS} free audits.`,
-          );
+          throw user.emailVerified
+            ? new Refused(402, "You're out of audits.", "no_credits")
+            : new Refused(402, `Verify your email to get your ${FREE_AUDITS} free audits.`, "unverified");
         }
       }
 
@@ -108,7 +109,7 @@ export async function POST(request: Request) {
       return audit.id;
     });
   } catch (err) {
-    if (err instanceof Refused) return Response.json({ error: err.message }, { status: err.status });
+    if (err instanceof Refused) return Response.json({ error: err.message, code: err.code }, { status: err.status });
     throw err;
   }
 

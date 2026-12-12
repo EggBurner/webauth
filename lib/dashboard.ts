@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { and, count, desc, eq, gt, gte, inArray, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lt, sql, sum, type SQL } from "drizzle-orm";
+import { TIME_RANGES, type AuditFilters } from "@/lib/audit-filters";
 import { auth } from "@/auth";
 import { SESSION_ENDED } from "@/lib/auth/session-cookie";
 import { db } from "@/lib/db";
@@ -138,4 +139,69 @@ export async function getRecentAudits(userId: string, limit = 5): Promise<Recent
     .where(eq(audits.userId, userId))
     .orderBy(desc(audits.createdAt))
     .limit(limit);
+}
+
+export const AUDITS_PAGE_SIZE = 20;
+
+// One page of the user's audits for /audits, filtered and sorted.
+export async function getAuditPage(
+  userId: string,
+  filters: AuditFilters,
+): Promise<{ audits: RecentAudit[]; total: number }> {
+  const conditions: SQL[] = [eq(audits.userId, userId)];
+
+  if (filters.query) {
+    // Escape LIKE wildcards so "a_b" or "50%" match literally.
+    const term = filters.query.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`);
+    conditions.push(ilike(audits.domain, `%${term}%`));
+  }
+
+  const days = TIME_RANGES.find((r) => r.value === filters.range)?.days;
+  if (days) conditions.push(gte(audits.createdAt, new Date(Date.now() - days * 24 * 60 * 60 * 1000)));
+
+  switch (filters.score) {
+    case "good":
+      conditions.push(gte(audits.score, 90));
+      break;
+    case "ok":
+      conditions.push(gte(audits.score, 50), lt(audits.score, 90));
+      break;
+    case "poor":
+      conditions.push(lt(audits.score, 50));
+      break;
+    case "failed":
+      conditions.push(eq(audits.status, "failed"));
+      break;
+  }
+
+  // Ties (and audits with no score yet) fall back to newest first.
+  const newest = desc(audits.createdAt);
+  const orderBy = {
+    "": [newest],
+    oldest: [asc(audits.createdAt)],
+    "score-desc": [sql`${audits.score} desc nulls last`, newest],
+    "score-asc": [sql`${audits.score} asc nulls last`, newest],
+    domain: [asc(audits.domain), newest],
+    "domain-desc": [desc(audits.domain), newest],
+  }[filters.sort];
+
+  const where = and(...conditions);
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({
+        id: audits.id,
+        domain: audits.domain,
+        status: audits.status,
+        score: audits.score,
+        publicSlug: audits.publicSlug,
+        createdAt: audits.createdAt,
+      })
+      .from(audits)
+      .where(where)
+      .orderBy(...orderBy)
+      .limit(AUDITS_PAGE_SIZE)
+      .offset((filters.page - 1) * AUDITS_PAGE_SIZE),
+    db.select({ n: count() }).from(audits).where(where),
+  ]);
+  return { audits: rows, total: total?.n ?? 0 };
 }

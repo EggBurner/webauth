@@ -50,7 +50,7 @@ export function PackPicker() {
       <p className="text-16 text-muted">For occasional audits. No subscription.</p>
 
       <Link
-        href={`/signin?plan=${pack.id}`}
+        href="/billing"
         className="inline-flex min-h-12 w-full items-center justify-center rounded-sm border border-ink text-16 font-semibold text-ink transition-colors duration-150 ease-out hover:bg-ink hover:text-paper"
       >
         Buy {pack.audits} credits

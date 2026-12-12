@@ -44,11 +44,14 @@ Browser renders /r/[slug] (public report, OG image, optional PDF)
 
 Stripe  --webhook-->  POST /api/stripe/webhook
   - verify signature on raw body
-  - insert stripe_events(id) first (unique) => idempotent
-  - checkout.session.completed (payment)      => credit_ledger +N
+  - skip if stripe_events(id) exists; handle; then insert stripe_events(id)
+    (written after handling so a crashed handler is retried; every handler is idempotent)
+  - checkout.session.completed (payment)      => credit_ledger +N (keyed by Checkout Session id)
   - checkout.session.completed (subscription) => subscriptions upsert
-  - customer.subscription.updated/deleted     => update plan state
-  - invoice.payment_failed                    => mark past_due
+  - customer.subscription.created/updated/deleted, invoice.paid/payment_failed
+                                              => re-read the subscription from Stripe, upsert
+Checkout success_url = GET /api/stripe/return: fulfills the same session at once
+  (same idempotent code), then redirects back to where the purchase started.
 
 cron-job.org --every 1 min--> /api/sweep
   - audits stuck in 'running' > 2 min => mark failed + refund 1 credit
@@ -114,7 +117,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 
 - Free: 2 audits on signup (signup_bonus ledger row)
 - Credit packs: 5 for $5, 25 for $20 (one-time payments)
-- Pro $22/mo: unlimited audits, white-label (logo, color, hide branding), PDF export
+- Pro $20/mo: unlimited audits, white-label (logo, color, hide branding), PDF export
 
 ## 7. Security (the part clients will actually check)
 

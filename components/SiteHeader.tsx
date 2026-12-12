@@ -15,7 +15,9 @@ const links = [
 const ctaClass =
   "inline-flex items-center justify-center rounded-sm bg-accent font-semibold text-accent-ink transition-colors duration-150 ease-out hover:bg-accent-deep hover:text-accent-deep-ink";
 
-export function SiteHeader() {
+// signedIn swaps "Log in" and the sign-up button for a link to the dashboard.
+// Pages are prerendered signed out; see SessionSiteHeader for the signed-in check.
+export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
   const [open, setOpen] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -55,15 +57,23 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-6 md:flex">
-          <Link
-            href="/signin"
-            className="rounded-sm text-14 font-semibold text-ink transition-colors duration-150 ease-out hover:text-accent-deep"
-          >
-            Log in
-          </Link>
-          <Link href="/signup" className={`${ctaClass} h-11 px-4 text-14`}>
-            Audit a site free
-          </Link>
+          {signedIn ? (
+            <Link href="/dashboard" className={`${ctaClass} h-11 px-4 text-14`}>
+              Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link
+                href="/signin"
+                className="rounded-sm text-14 font-semibold text-ink transition-colors duration-150 ease-out hover:text-accent-deep"
+              >
+                Log in
+              </Link>
+              <Link href="/signup" className={`${ctaClass} h-11 px-4 text-14`}>
+                Audit a site free
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -101,7 +111,7 @@ export function SiteHeader() {
               </button>
             </div>
             <nav aria-label="Mobile" className="flex flex-col">
-              {[...links, { label: "Log in", href: "/signin" }].map((l) => (
+              {(signedIn ? links : [...links, { label: "Log in", href: "/signin" }]).map((l) => (
                 <Link
                   key={l.href}
                   href={l.href}
@@ -114,11 +124,11 @@ export function SiteHeader() {
             </nav>
           </div>
           <Link
-            href="/signup"
+            href={signedIn ? "/dashboard" : "/signup"}
             onClick={() => setOpen(false)}
             className={`${ctaClass} min-h-12 w-full text-16`}
           >
-            Audit a site free
+            {signedIn ? "Go to dashboard" : "Audit a site free"}
           </Link>
         </div>
       )}

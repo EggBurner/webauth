@@ -5,7 +5,12 @@ import { CopyLinkButton } from "@/components/app/CopyLinkButton";
 import type { RecentAudit } from "@/lib/dashboard";
 import { bandOf } from "@/lib/score";
 
-const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const longDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+// The year only when it isn't this year (the full history on /audits goes back further).
+const dateFormat = {
+  format: (d: Date) => (d.getUTCFullYear() === new Date().getUTCFullYear() ? shortDate : longDate).format(d),
+};
 
 const link = "rounded-sm text-14 font-semibold text-accent-deep hover:underline";
 
@@ -89,12 +94,20 @@ function PrimaryAction({ audit }: { audit: RecentAudit }) {
   );
 }
 
-export function RecentAudits({ audits, pro }: { audits: RecentAudit[]; pro: boolean }) {
+export function RecentAudits({
+  audits,
+  pro,
+  empty = { title: "No audits yet", text: "Paste a URL above to run your first one." },
+}: {
+  audits: RecentAudit[];
+  pro: boolean;
+  empty?: { title: string; text: string };
+}) {
   if (audits.length === 0)
     return (
       <div className="flex flex-col items-center gap-1 rounded-sm border border-line px-6 py-12 text-center">
-        <p className="text-16 font-semibold text-ink">No audits yet</p>
-        <p className="text-14 text-muted">Paste a URL above to run your first one.</p>
+        <p className="text-16 font-semibold text-ink">{empty.title}</p>
+        <p className="text-14 text-muted">{empty.text}</p>
       </div>
     );
 

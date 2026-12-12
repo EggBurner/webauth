@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Check, ChevronDown, Minus, Plus } from "lucide-react";
 import { PackPicker } from "@/components/PackPicker";
 import { SiteFooter } from "@/components/SiteFooter";
+import { SessionSiteHeader } from "@/components/SessionSiteHeader";
 import { SiteHeader } from "@/components/SiteHeader";
 import {
   FREE_AUDITS,
@@ -143,7 +145,9 @@ function CompareCell({ value, pro }: { value: Cell; pro?: boolean }) {
 export default function PricingPage() {
   return (
     <>
-      <SiteHeader />
+      <Suspense fallback={<SiteHeader />}>
+        <SessionSiteHeader />
+      </Suspense>
 
       <main className="flex-1">
         {/* 1. Header */}
@@ -215,7 +219,7 @@ export default function PricingPage() {
               </div>
               <div className="flex flex-col gap-2">
                 <Link
-                  href={`/signin?plan=${PRO.id}`}
+                  href="/billing"
                   className="inline-flex min-h-12 w-full items-center justify-center rounded-sm bg-accent text-16 font-semibold text-accent-ink transition-colors duration-150 ease-out hover:bg-accent-deep hover:text-accent-deep-ink"
                 >
                   Go Pro
