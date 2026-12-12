@@ -40,6 +40,7 @@ export function weightedScore(categories: Category[]): number {
 
 const costPhrase: Record<string, string> = {
   Speed: "Slow mobile load time is costing you the most.",
+  Performance: "Slow mobile load time is costing you the most.",
   SEO: "Gaps in your search setup are costing you the most.",
   Accessibility: "Hard-to-read and unlabelled parts are costing you the most.",
   Security: "Missing security settings are costing you the most.",

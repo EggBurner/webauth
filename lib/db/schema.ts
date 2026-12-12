@@ -184,6 +184,8 @@ export const creditLedger = pgTable(
     index("credit_ledger_user_id_idx").on(t.userId),
     // One signup bonus per user, so granting it twice is a no-op (lib/credits.ts).
     uniqueIndex("credit_ledger_signup_bonus_idx").on(t.userId).where(sql`${t.reason} = 'signup_bonus'`),
+    // One refund per audit, so the finalizer and /api/sweep can't both refund it.
+    uniqueIndex("credit_ledger_refund_audit_idx").on(t.auditId).where(sql`${t.reason} = 'refund'`),
   ],
 );
 

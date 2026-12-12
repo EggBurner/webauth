@@ -33,7 +33,8 @@ Next.js route handler (Vercel)
         +--> /api/checks/page.go    -> fetch HTML, parse meta/OG/h1/alt/canonical/robots/sitemap
         +--> /api/checks/links.go   -> crawl up to 50 links, HEAD with goroutines, find 4xx/5xx
         +--> /api/checks/security.go-> TLS, HSTS, CSP, X-Frame-Options, redirects
-              each writes an audit_checks row (result jsonb, duration_ms)
+              each answers JSON {scores, findings, data}; the route handler stores it
+              as an audit_checks row (result jsonb, duration_ms). Go never holds DB credentials.
   v
 Neon Postgres
   ^
@@ -142,7 +143,8 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
   api/audits, api/stripe/{checkout,portal,webhook}, api/sweep
 /api                      <- Go functions
   checks/{psi,page,links,security}.go
-/internal/ssrf            <- shared Go guard (also mirrored in TS for the route handler)
+/pkg/ssrf, /pkg/checks    <- shared Go guard + check logic (guard mirrored in lib/audit/ssrf.ts)
+/cmd/checks-dev           <- serves the Go checks locally (next dev doesn't run them)
 /lib  db/{index,schema}.ts, stripe.ts, entitlements.ts, scoring.ts, mailer.ts (Nodemailer transport)
 /drizzle                  <- migrations
 ```

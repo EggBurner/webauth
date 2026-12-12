@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { SESSION_ENDED } from "@/lib/auth/session-cookie";
 import { db } from "@/lib/db";
 import { audits, creditLedger, subscriptions, users } from "@/lib/db/schema";
+import { ACTIVE_STATUSES, startOfMonth } from "@/lib/entitlements";
 import { PRO } from "@/lib/pricing";
 
 // Everything the app shell and dashboard need about the signed-in user.
@@ -22,15 +23,6 @@ export type Account = {
   balance: number;
   auditsThisMonth: number;
 };
-
-// Stripe statuses that still give access. past_due keeps access while
-// Stripe retries the card.
-const ACTIVE_STATUSES = ["active", "trialing", "past_due"];
-
-function startOfMonth() {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-}
 
 export const getAccount = cache(async (): Promise<Account> => {
   // The proxy only checked the cookie; this is the real check.
