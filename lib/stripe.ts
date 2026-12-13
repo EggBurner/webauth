@@ -15,9 +15,13 @@ export function stripe(): Stripe {
 
 // The Stripe Price id for a plan, from the env var named in lib/pricing.ts.
 export function priceId(envName: string): string {
-  const id = process.env[envName];
+  // Forgive whitespace and quotes pasted into the Vercel dashboard.
+  const id = process.env[envName]?.trim().replace(/^["']|["']$/g, "");
   if (!id?.startsWith("price_")) {
-    throw new Error(`${envName} must be a Stripe Price id (price_...). See .env.example.`);
+    // Price ids aren't secret; the prefix says what was pasted instead
+    // (prod_ is the Product id, which sits next to the price in Stripe).
+    const got = id ? `"${id.slice(0, 5)}..."` : "nothing";
+    throw new Error(`${envName} must be a Stripe Price id (price_...), got ${got}. See .env.example.`);
   }
   return id;
 }
