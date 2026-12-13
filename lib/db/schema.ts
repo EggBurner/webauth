@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -197,10 +198,28 @@ export const stripeEvents = pgTable("stripe_events", {
 
 // ---------- Audits ----------
 
+// Pro white-label settings, one row per user, edited on /branding. Copied
+// into audits.branding when an audit starts, so a sent report keeps the
+// branding it was made with.
+export const brandSettings = pgTable("brand_settings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  companyName: text("company_name"),
+  // Public Vercel Blob URL; logos/<userId>/<uuid>.<ext>.
+  logoUrl: text("logo_url"),
+  // #rrggbb
+  accentColor: text("accent_color"),
+  // Drop the WebAuth header link and "Powered by" line from public reports.
+  hideWebauth: boolean("hide_webauth").notNull().default(false),
+  updatedAt: timestamp("updated_at", { mode: "date", withTimezone: true }).notNull().defaultNow(),
+});
+
 export type AuditBranding = {
   logoUrl?: string;
   accentColor?: string;
   companyName?: string;
+  hideWebauth?: boolean;
 };
 
 export const audits = pgTable(

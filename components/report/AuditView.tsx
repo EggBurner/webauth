@@ -16,7 +16,7 @@ type OwnerReport = AuditReport & { refunded: boolean };
 
 const POLL_MS = 2000;
 
-export function AuditView({ initial }: { initial: OwnerReport }) {
+export function AuditView({ initial, pro = false }: { initial: OwnerReport; pro?: boolean }) {
   const router = useRouter();
   const [report, setReport] = useState(initial);
   const [lost, setLost] = useState(false);
@@ -57,7 +57,7 @@ export function AuditView({ initial }: { initial: OwnerReport }) {
     };
   }, [report.id, report.status, router]);
 
-  if (report.status === "done") return <Report report={report} share />;
+  if (report.status === "done") return <Report report={report} share pdf={pro} />;
 
   if (report.status === "failed") {
     // Every check failed on our side, so don't blame the site.

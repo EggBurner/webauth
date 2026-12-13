@@ -38,7 +38,7 @@ async function Audit({ params }: Pick<PageProps<"/audits/[id]">, "params">) {
   const [account, { id }] = await Promise.all([getAccount(), params]);
   const report = await getOwnerReport(account.id, id);
   if (!report) notFound();
-  return <AuditView initial={report} />;
+  return <AuditView initial={report} pro={account.pro} />;
 }
 
 function AuditSkeleton() {

@@ -1,6 +1,7 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, FileDown } from "lucide-react";
 import { ScoreRing } from "@/components/ScoreRing";
 import { CopyLinkButton } from "@/components/app/CopyLinkButton";
+import { brandStyle } from "@/lib/brand-colors";
 import { bandOf, verdictFor, type Category } from "@/lib/score";
 import { CATEGORIES, CHECK_UNAVAILABLE, SEVERITY_LABELS, type AuditReport, type Finding, type Severity } from "@/lib/audit/types";
 
@@ -75,7 +76,22 @@ function FindingRow({ finding }: { finding: Finding }) {
   );
 }
 
-export function Report({ report, share = false }: { report: AuditReport; share?: boolean }) {
+// The agency's logo and/or name on a white-label report.
+export function BrandMark({ companyName, logoUrl }: { companyName?: string | null; logoUrl?: string | null }) {
+  if (logoUrl)
+    return (
+      // A user-uploaded image of unknown size, from Vercel Blob; next/image
+      // would need its dimensions and a remotePatterns entry.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={logoUrl} alt={companyName || "Agency logo"} className="block h-10 w-auto max-w-[220px] object-contain object-left" />
+    );
+  if (companyName) return <span className="text-20 font-bold text-ink">{companyName}</span>;
+  return null;
+}
+
+// `share` adds the copy-link button and `pdf` the PDF download (Pro), both
+// for the owner's view only.
+export function Report({ report, share = false, pdf = false }: { report: AuditReport; share?: boolean; pdf?: boolean }) {
   const measured: Category[] = report.categories
     .filter((c) => c.score !== null)
     .map((c) => ({ name: c.name, weight: c.weight, score: c.score as number }));
@@ -83,9 +99,19 @@ export function Report({ report, share = false }: { report: AuditReport; share?:
   const metrics = METRICS.filter((m) => report.metrics[m.key]);
   const top = report.findings.slice(0, TOP_FIXES);
   const failed = report.checks.filter((c) => c.status === "failed");
+  const brand = report.branding;
+  const branded = Boolean(brand?.logoUrl || brand?.companyName);
 
   return (
-    <article className="flex flex-col gap-6 lg:gap-8">
+    <article className="flex flex-col gap-6 lg:gap-8" style={brandStyle(brand?.accentColor)}>
+      {branded && (
+        <div className="flex items-center justify-between gap-4 border-b-4 border-accent pb-4">
+          <BrandMark companyName={brand?.companyName} logoUrl={brand?.logoUrl} />
+          {brand?.logoUrl && brand.companyName && (
+            <span className="hidden text-14 text-muted sm:inline">Prepared by {brand.companyName}</span>
+          )}
+        </div>
+      )}
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-4">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-14 text-muted">Website audit · {dateFormat.format(new Date(report.createdAt))}</p>
@@ -99,9 +125,22 @@ export function Report({ report, share = false }: { report: AuditReport; share?:
             {report.url}
           </a>
         </div>
-        {share && report.publicSlug && (
-          <div className="rounded-sm border border-line bg-paper px-3 py-1">
-            <CopyLinkButton path={`/r/${report.publicSlug}`} label />
+        {(pdf || (share && report.publicSlug)) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {pdf && (
+              <a
+                href={`/api/audits/${report.id}/pdf`}
+                className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-paper px-3 py-1 text-14 font-semibold text-ink transition-colors duration-150 ease-out hover:bg-wash"
+              >
+                <FileDown className="size-4" strokeWidth={2} aria-hidden="true" />
+                Download PDF
+              </a>
+            )}
+            {share && report.publicSlug && (
+              <div className="rounded-sm border border-line bg-paper px-3 py-1">
+                <CopyLinkButton path={`/r/${report.publicSlug}`} label />
+              </div>
+            )}
           </div>
         )}
       </header>

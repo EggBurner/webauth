@@ -16,6 +16,7 @@ const auditColumns = {
   score: audits.score,
   publicSlug: audits.publicSlug,
   createdAt: audits.createdAt,
+  branding: audits.branding,
 };
 
 async function checksFor(auditId: string) {

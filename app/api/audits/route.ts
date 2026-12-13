@@ -2,7 +2,8 @@ import { after } from "next/server";
 import { and, count, eq, gt, gte, inArray, sum } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { audits, creditLedger, subscriptions, users } from "@/lib/db/schema";
+import { audits, brandSettings, creditLedger, subscriptions, users, type AuditBranding } from "@/lib/db/schema";
+import { brandingSnapshot } from "@/lib/branding";
 import { normalizeAuditUrl } from "@/lib/audit-url";
 import { checkPublicUrl } from "@/lib/audit/ssrf";
 import { runAudit } from "@/lib/audit/run";
@@ -102,7 +103,26 @@ export async function POST(request: Request) {
         }
       }
 
-      const [audit] = await tx.insert(audits).values({ userId, url, domain }).returning({ id: audits.id });
+      // Pro reports carry the agency's branding as it is now (lib/branding.ts).
+      let branding: AuditBranding | null = null;
+      if (pro) {
+        const [brand] = await tx
+          .select({
+            companyName: brandSettings.companyName,
+            logoUrl: brandSettings.logoUrl,
+            accentColor: brandSettings.accentColor,
+            hideWebauth: brandSettings.hideWebauth,
+          })
+          .from(brandSettings)
+          .where(eq(brandSettings.userId, userId))
+          .limit(1);
+        if (brand) branding = brandingSnapshot(brand);
+      }
+
+      const [audit] = await tx
+        .insert(audits)
+        .values({ userId, url, domain, branding })
+        .returning({ id: audits.id });
       if (!pro) {
         await tx.insert(creditLedger).values({ userId, delta: -1, reason: "audit", auditId: audit.id });
       }

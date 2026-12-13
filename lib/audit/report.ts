@@ -14,6 +14,7 @@ import {
   type Finding,
   type Severity,
 } from "@/lib/audit/types";
+import type { AuditBranding } from "@/lib/db/schema";
 
 type AuditRow = {
   id: string;
@@ -23,6 +24,7 @@ type AuditRow = {
   score: number | null;
   publicSlug: string | null;
   createdAt: Date;
+  branding?: AuditBranding | null;
 };
 
 type CheckRow = {
@@ -117,5 +119,6 @@ export function buildReport(audit: AuditRow, checks: CheckRow[]): AuditReport {
         durationMs: c?.durationMs ?? null,
       };
     }),
+    branding: audit.branding ?? null,
   };
 }

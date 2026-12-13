@@ -16,6 +16,8 @@
     "@auth/drizzle-adapter": "^1.11.3",
     "@neondatabase/serverless": "^1.2.2",
     "@node-rs/argon2": "^2.2.2",
+    "@react-pdf/renderer": "^4.9.2",
+    "@vercel/blob": "^2.9.0",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.88.0",
     "next": "16.5.1",
@@ -24,6 +26,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
     "stripe": "^23.3.0"
   },
   "devDependencies": {

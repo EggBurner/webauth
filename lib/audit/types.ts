@@ -1,6 +1,8 @@
 // Shapes shared by the audit API, the report pages and the Go checks
 // (pkg/checks/checks.go). Safe to import from client components.
 
+import type { AuditBranding } from "@/lib/db/schema";
+
 export const CHECK_KINDS = ["psi", "page", "links", "security"] as const;
 export type CheckKind = (typeof CHECK_KINDS)[number];
 
@@ -60,6 +62,8 @@ export type AuditReport = {
   findings: Finding[]; // ranked, most important first
   metrics: Record<string, string>; // Core Web Vitals from PageSpeed, display values
   checks: { kind: CheckKind; label: string; status: AuditStatus; error: string | null; durationMs: number | null }[];
+  // Pro white-label branding copied in when the audit started; null = WebAuth.
+  branding: AuditBranding | null;
 };
 
 // Stored as a check's error when our side failed (the Go function didn't

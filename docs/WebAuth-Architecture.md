@@ -82,6 +82,12 @@ credit_ledger      id, user_id, delta int, reason('purchase'|'audit'|'refund'|'s
                    -- balance = SUM(delta). Never store a mutable balance column.
 audits             id, user_id, url, domain, status('queued'|'running'|'done'|'failed'),
                    score int null, public_slug unique null, branding jsonb null, created_at
+brand_settings     user_id PK, company_name null, logo_url null, accent_color null,
+                   hide_webauth bool default false, updated_at
+                   -- Pro white-label, edited on /branding. The logo file is in Vercel Blob
+                      (public store, logos/<user_id>/<uuid>.<ext>); only its URL is stored.
+                      Copied into audits.branding when a Pro audit starts, so sent reports
+                      keep the branding they were made with
 audit_checks       id, audit_id, kind('psi'|'page'|'links'|'security'),
                    status, result jsonb, duration_ms, error null
 stripe_events      id PK (Stripe event id), type, processed_at
@@ -106,6 +112,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 | `POST /api/audits` | Create audit, charge credit, kick off checks |
 | `GET /api/audits/:id` | Poll status + partial results (owner only) |
 | `GET /r/[slug]` | Public report page (SSR, `noindex` by default) |
+| `POST /api/branding` | Pro: save white-label settings (multipart; logo PNG/JPEG/WebP up to 1 MB, checked by its bytes; SVG refused) |
 | `GET /api/audits/:id/pdf` | PDF export (Pro: white-label) |
 | `POST /api/stripe/checkout` | Create Checkout Session (`payment` for packs, `subscription` for Pro) |
 | `POST /api/stripe/portal` | Billing portal session |
