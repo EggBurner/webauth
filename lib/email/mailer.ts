@@ -13,6 +13,8 @@ export type Email = {
   subject: string;
   text: string;
   html: string;
+  // Where replies go, e.g. the sender of a contact-form message.
+  replyTo?: string;
 };
 
 export class EmailNotConfigured extends Error {

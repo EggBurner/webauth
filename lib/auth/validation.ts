@@ -13,7 +13,7 @@ const MAX_EMAIL = 254;
 type TeamSize = NonNullable<NewUser["teamSize"]>;
 export type Company = { companyName: string; companyAddress: string; teamSize: TeamSize };
 export type SignUpInput = Company & { email: string; password: string };
-type Field = keyof SignUpInput | "plan";
+type Field = keyof SignUpInput | "plan" | "name";
 export type FieldErrors = Partial<Record<Field, string>>;
 type Parsed<T> = { ok: true; data: T } | { ok: false; errors: FieldErrors };
 
@@ -47,6 +47,23 @@ export function parseCompany(body: unknown): Parsed<Company> {
 
   if (Object.keys(errors).length > 0 || !isTeamSize(teamSize)) return { ok: false, errors };
   return { ok: true, data: { companyName, companyAddress, teamSize } };
+}
+
+export const MAX_NAME = 100;
+export type Profile = Company & { name: string | null };
+
+// /settings: the user's own name (optional) plus the same company details
+// as sign-up.
+export function parseProfile(body: unknown): Parsed<Profile> {
+  const company = parseCompany(body);
+  const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+
+  const errors: FieldErrors = company.ok ? {} : { ...company.errors };
+  if (name.length > MAX_NAME) errors.name = `Use at most ${MAX_NAME} characters`;
+
+  if (!company.ok || Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, data: { ...company.data, name: name || null } };
 }
 
 export function parseSignUp(body: unknown): Parsed<SignUpInput> {

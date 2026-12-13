@@ -29,10 +29,13 @@ export function SignInForm({
   auditUrl,
   oauthError,
   passwordReset = false,
+  signedOutEverywhere = false,
 }: {
   auditUrl?: string;
   oauthError?: string;
   passwordReset?: boolean;
+  // Set after "Sign out everywhere" on /settings.
+  signedOutEverywhere?: boolean;
 }) {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
@@ -98,6 +101,15 @@ export function SignInForm({
         >
           <CircleCheck className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
           Password changed. Sign in with the new one.
+        </div>
+      )}
+      {signedOutEverywhere && !passwordReset && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-sm border border-line bg-wash p-3 text-14 font-semibold text-good"
+        >
+          <CircleCheck className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          Signed out on every device. Sign in again to continue.
         </div>
       )}
 

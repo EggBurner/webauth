@@ -4,7 +4,8 @@ import type { InputHTMLAttributes } from "react";
 import { field, label } from "@/components/AuthControls";
 
 // Company name, address and team size: asked on /signup, and on /onboarding
-// for Google sign-ups, who skip the sign-up form.
+// for Google sign-ups, who skip the sign-up form. /settings passes `defaults`
+// to fill them with the saved values.
 
 // Non-overlapping bands; `value` is what gets stored.
 const TEAM_SIZES = [
@@ -33,8 +34,10 @@ export function CompanyFields({
   errors,
   disabled,
   onFieldChange,
+  defaults,
 }: {
   idPrefix: string;
+  defaults?: { companyName?: string | null; companyAddress?: string | null; teamSize?: string | null };
   errors: Partial<Record<CompanyField, string>>;
   disabled: boolean;
   onFieldChange: (name: CompanyField) => () => void;
@@ -48,6 +51,7 @@ export function CompanyFields({
         autoComplete="organization"
         maxLength={200}
         placeholder="Acme Studio"
+        defaultValue={defaults?.companyName ?? undefined}
         error={errors.companyName}
         disabled={disabled}
         onChange={onFieldChange("companyName")}
@@ -60,6 +64,7 @@ export function CompanyFields({
         autoComplete="street-address"
         maxLength={200}
         placeholder="Street, city, country"
+        defaultValue={defaults?.companyAddress ?? undefined}
         error={errors.companyAddress}
         disabled={disabled}
         onChange={onFieldChange("companyAddress")}
@@ -78,6 +83,7 @@ export function CompanyFields({
                 type="radio"
                 name="teamSize"
                 value={size.value}
+                defaultChecked={defaults?.teamSize === size.value}
                 required
                 onChange={onFieldChange("teamSize")}
                 className="peer sr-only"

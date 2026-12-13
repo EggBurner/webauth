@@ -1,0 +1,1 @@
+ALTER TYPE "public"."auth_attempt_kind" ADD VALUE 'contact';

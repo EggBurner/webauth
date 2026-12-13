@@ -129,6 +129,8 @@ export const authAttemptKindEnum = pgEnum("auth_attempt_kind", [
   "signin_ip",
   "resend_verification",
   "password_reset",
+  // Contact form messages, keyed by IP and by sender email (lib/contact.ts).
+  "contact",
 ]);
 
 export const authAttempts = pgTable(

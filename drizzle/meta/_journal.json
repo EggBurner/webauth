@@ -43,6 +43,13 @@
       "when": 1797106728562,
       "tag": "0005_brand_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797147575295,
+      "tag": "0006_contact_attempts",
+      "breakpoints": true
     }
   ]
 }
