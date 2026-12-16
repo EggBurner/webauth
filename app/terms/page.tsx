@@ -3,7 +3,6 @@ import Link from "next/link";
 import { LegalPage, Section } from "@/components/LegalPage";
 import { LEGAL } from "@/lib/legal";
 import { FREE_AUDITS, PRO, formatPrice } from "@/lib/pricing";
-import { PRO_HOURLY_CAP } from "@/lib/entitlements";
 
 export const metadata: Metadata = {
   title: "Terms of Service: WebAuth",
@@ -91,7 +90,7 @@ export default function TermsPage() {
           <li>
             <strong>Pro</strong> is a subscription at {formatPrice(PRO.priceCents)} a month (plus any applicable tax),
             billed in advance and renewing every month until you cancel. Its audits are subject to fair use: up to{" "}
-            {PRO.fairUseCap} a month and {PRO_HOURLY_CAP} an hour.
+            {PRO.fairUseCap} a month.
           </li>
           <li>
             <strong>Cancelling.</strong> Cancel any time from Billing. Pro stays active until the end of the period

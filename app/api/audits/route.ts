@@ -7,7 +7,7 @@ import { brandingSnapshot } from "@/lib/branding";
 import { normalizeAuditUrl } from "@/lib/audit-url";
 import { checkPublicUrl } from "@/lib/audit/ssrf";
 import { runAudit } from "@/lib/audit/run";
-import { ACTIVE_STATUSES, PRO_HOURLY_CAP, startOfMonth } from "@/lib/entitlements";
+import { ACTIVE_STATUSES, startOfMonth } from "@/lib/entitlements";
 import { FREE_AUDITS, PRO } from "@/lib/pricing";
 
 // POST /api/audits: start an audit. Body: { url }
@@ -80,14 +80,10 @@ export async function POST(request: Request) {
       const pro = Boolean(sub);
 
       if (pro) {
-        const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-        const [[hour], [month]] = await Promise.all([
-          tx.select({ n: count() }).from(audits).where(and(eq(audits.userId, userId), gte(audits.createdAt, hourAgo))),
-          tx.select({ n: count() }).from(audits).where(and(eq(audits.userId, userId), gte(audits.createdAt, startOfMonth()))),
-        ]);
-        if ((hour?.n ?? 0) >= PRO_HOURLY_CAP) {
-          throw new Refused(429, `Pro runs up to ${PRO_HOURLY_CAP} audits an hour. Try again in a few minutes.`);
-        }
+        const [month] = await tx
+          .select({ n: count() })
+          .from(audits)
+          .where(and(eq(audits.userId, userId), gte(audits.createdAt, startOfMonth())));
         if ((month?.n ?? 0) >= PRO.fairUseCap) {
           throw new Refused(429, `You've run this month's ${PRO.fairUseCap} audits. The count resets on the 1st.`);
         }

@@ -17,7 +17,7 @@ const accentButton = `${button} bg-accent text-accent-ink hover:bg-accent-deep h
 const SERVER_ERRORS: Record<number, string> = {
   401: "Your session ended. Sign in again to run an audit.",
   402: "You're out of audits.",
-  429: "Pro runs up to 10 audits an hour. Try again in a few minutes.",
+  429: `You've run this month's ${PRO.fairUseCap} audits. The count resets on the 1st.`,
 };
 
 export function NewAuditForm({

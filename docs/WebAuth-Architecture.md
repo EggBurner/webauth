@@ -12,7 +12,7 @@ Goal: a real SaaS (auth + Stripe credits + subscription + webhooks) that doubles
 | Auth | Auth.js: Google provider + Credentials provider (email + password), JWT sessions | Free, familiar sign-in for users who don't use Google |
 | Payments | Stripe Checkout + Billing Portal + webhooks | The skill you want to show |
 | Email | Brevo SMTP via Nodemailer | Password reset links, email verification + report emails. Free tier (~300/day), verify a single sender address, no domain needed, keeps your own domains' reputation untouched |
-| Rate limit | Postgres queries (no extra service) | Credits already cap free and pack users; Pro gets an hourly cap counted on `audits`; sign-in and email limits use a small `auth_attempts` table |
+| Rate limit | Postgres queries (no extra service) | Credits already cap free and pack users; Pro gets a monthly fair-use cap counted on `audits`; sign-in and email limits use a small `auth_attempts` table |
 | PDF | `@react-pdf/renderer` in a Node route | Works on serverless |
 | Lighthouse data | Google PageSpeed Insights API (free key) | No need to run Chrome yourself |
 | Scheduler | cron-job.org -> `/api/sweep` every minute | Free cron, Vercel Hobby cron is daily only |
@@ -97,7 +97,7 @@ auth_attempts      id, kind('signin_email'|'signin_ip'|'resend_verification'|'pa
                       /api/sweep deletes rows older than 1 day
 ```
 
-Entitlement rule: active subscription (Pro) => audit allowed, up to 10 audits per rolling hour (count the user's `audits` rows with `created_at > now() - interval '1 hour'`, answer 429 if over); otherwise needs credit_ledger balance >= 1. Credit check and the -1 ledger insert happen in one transaction to prevent double spend.
+Entitlement rule: active subscription (Pro) => audit allowed, up to 200 audits per calendar month, UTC (count the user's `audits` rows created since the 1st, answer 429 if over); otherwise needs credit_ledger balance >= 1. Credit check and the -1 ledger insert happen in one transaction to prevent double spend.
 
 ## 4. Score model
 
@@ -129,7 +129,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 ## 7. Security (the part clients will actually check)
 
 - **SSRF guard** (users submit arbitrary URLs): only http/https on ports 80/443; resolve DNS and reject private/loopback/link-local ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1, fc00::/7); re-validate after every redirect (max 5); 2 MB response cap; 8s per-request timeout.
-- Rate limit (no Redis): audits need a signed-in account, and free/pack users spend a credit per audit, so credits are the limit. Pro is capped at 10 audits per rolling hour via a count on `audits` (429 when over). Bots farming the 2 free audits are handled by requiring Google sign-in or a verified email before the signup_bonus is granted, not by per-IP limits.
+- Rate limit (no Redis): audits need a signed-in account, and free/pack users spend a credit per audit, so credits are the limit. Pro is capped at 200 audits per calendar month via a count on `audits` (429 when over). Bots farming the 2 free audits are handled by requiring Google sign-in or a verified email before the signup_bonus is granted, not by per-IP limits.
 - Internal endpoints reject requests without the shared secret.
 - Passwords: hash with argon2id (`@node-rs/argon2`); minimum 8 characters, no other composition rules. Never log or return the hash.
 - Sign-in: same generic error for unknown email and wrong password ("Incorrect email or password."); rate limit failed attempts via `auth_attempts`: max 5 per email and 20 per IP per 15 minutes, then answer "Too many attempts, try again later."
@@ -165,7 +165,7 @@ Weighted 0-100: Performance 35, SEO 25, Accessibility 20, Security/Best practice
 2. Audit pipeline with `page` check only (end-to-end working, no payments)
 3. Add `psi`, `links`, `security`; scoring + report page
 4. Stripe test mode: credit packs -> webhook -> ledger; then Pro subscription + portal
-5. PDF + white-label, `/api/sweep` (also clears old `auth_attempts` rows), Pro hourly cap
+5. PDF + white-label, `/api/sweep` (also clears old `auth_attempts` rows), Pro monthly cap
 6. Record a 60-90s demo: audit a site, hit 0 credits, buy a pack, webhook fires, audit runs. Run it on a real prospect for the outreach email.
 
 ## 10. Known caveats

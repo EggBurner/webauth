@@ -240,7 +240,7 @@ export const audits = pgTable(
     createdAt: timestamp("created_at", { mode: "date", withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    // Also serves the Pro hourly cap: count this user's audits in the last hour.
+    // Also serves the Pro monthly cap: count this user's audits this month.
     index("audits_user_id_created_at_idx").on(t.userId, t.createdAt),
     // Used by the /api/sweep job to find stuck audits.
     index("audits_status_created_at_idx").on(t.status, t.createdAt),
